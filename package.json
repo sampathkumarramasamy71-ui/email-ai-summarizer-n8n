@@ -1,0 +1,11 @@
+{
+  "name": "email-ai-summarizer-n8n",
+  "version": "1.0.0",
+  "description": "n8n workflow: Gmail -> Claude AI summary, category, priority and reply draft -> Google Sheets",
+  "scripts": {
+    "build": "python build_workflow.py",
+    "test": "node --test workflow.test.js"
+  },
+  "author": "Sampathkumar Ramasamy",
+  "license": "MIT"
+}

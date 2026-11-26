@@ -1,0 +1,150 @@
+{
+  "name": "Email AI Summarizer → Google Sheets",
+  "nodes": [
+    {
+      "id": "a1f0c6e2-0001-4c1a-9a01-000000000001",
+      "name": "Gmail Trigger",
+      "type": "n8n-nodes-base.gmailTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "pollTimes": {
+          "item": [
+            {
+              "mode": "everyMinute"
+            }
+          ]
+        },
+        "simple": false,
+        "filters": {
+          "labelIds": [
+            "INBOX"
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "a1f0c6e2-0002-4c1a-9a01-000000000002",
+      "name": "Claude: Analyse Email",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        260,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.anthropic.com/v1/messages",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "anthropic-version",
+              "value": "2023-06-01"
+            },
+            {
+              "name": "content-type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ model: 'claude-haiku-4-5', max_tokens: 600, system: \"You are an email assistant for a busy small-business owner. Read the email and reply with ONLY a JSON object, no other text, with these keys: summary (1-2 plain sentences), category (one of: sales lead, customer support, invoice/payment, meeting, newsletter, spam, other), priority (high, medium or low; high means money, an angry customer or a deadline within 48 hours), action_needed (short instruction, or None), reply_draft (a short polite reply the owner could send, or empty for newsletters and spam). Never invent facts that are not in the email.\", messages: [{ role: 'user', content: 'From: ' + (($json.from && $json.from.text) || '') + '\\nSubject: ' + ($json.subject || '') + '\\n\\n' + String($json.text || '').slice(0, 6000) }] }) }}",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000
+    },
+    {
+      "id": "a1f0c6e2-0003-4c1a-9a01-000000000003",
+      "name": "Parse & Clean",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        520,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "function parseSummary(raw) {\n  const CATEGORIES = ['sales lead', 'customer support', 'invoice/payment', 'meeting', 'newsletter', 'spam', 'other'];\n  const PRIORITIES = ['high', 'medium', 'low'];\n  const text = String(raw || '').trim();\n  let data = null;\n  try {\n    const cleaned = text.replace(/```(?:json)?/gi, '');\n    const start = cleaned.indexOf('{');\n    const end = cleaned.lastIndexOf('}');\n    if (start !== -1 && end > start) data = JSON.parse(cleaned.slice(start, end + 1));\n  } catch (e) {\n    data = null;\n  }\n  if (!data || typeof data !== 'object') {\n    return {\n      summary: text.slice(0, 300) || 'No summary returned',\n      category: 'other',\n      priority: 'medium',\n      action_needed: 'Review manually',\n      reply_draft: '',\n      parse_ok: false,\n    };\n  }\n  const pick = (v, allowed, dflt) => {\n    const s = String(v || '').toLowerCase().trim();\n    return allowed.includes(s) ? s : dflt;\n  };\n  return {\n    summary: String(data.summary || '').slice(0, 500),\n    category: pick(data.category, CATEGORIES, 'other'),\n    priority: pick(data.priority, PRIORITIES, 'medium'),\n    action_needed: String(data.action_needed || 'None').slice(0, 300),\n    reply_draft: String(data.reply_draft || '').slice(0, 1000),\n    parse_ok: true,\n  };\n}\n\n// ---- n8n: combine the original email with Claude's analysis ----\nconst email = $('Gmail Trigger').item.json;\nconst apiText = ($json.content || []).map(b => b.text || '').join('');\nconst result = parseSummary(apiText);\nreturn {\n  json: {\n    received_at: email.date || new Date().toISOString(),\n    from: (email.from && email.from.text) || '',\n    subject: email.subject || '',\n    ...result,\n  },\n};\n"
+      }
+    },
+    {
+      "id": "a1f0c6e2-0004-4c1a-9a01-000000000004",
+      "name": "Save to Google Sheets",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        780,
+        0
+      ],
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "mode": "url",
+          "value": ""
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Sheet1"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {}
+        },
+        "options": {}
+      }
+    }
+  ],
+  "connections": {
+    "Gmail Trigger": {
+      "main": [
+        [
+          {
+            "node": "Claude: Analyse Email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Claude: Analyse Email": {
+      "main": [
+        [
+          {
+            "node": "Parse & Clean",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse & Clean": {
+      "main": [
+        [
+          {
+            "node": "Save to Google Sheets",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {}
+}

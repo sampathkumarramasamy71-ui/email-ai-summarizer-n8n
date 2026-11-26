@@ -1,0 +1,5 @@
+received_at,from,subject,summary,category,priority,action_needed,reply_draft,parse_ok
+2026-11-27T09:15:00Z,Priya Nair <priya@example.com>,Quote for 200 custom T-shirts,Priya wants a price for 200 printed T-shirts for a company event on 5 Dec.,sales lead,high,Send quote by Friday,"Hi Priya, thank you for reaching out. I will send you a detailed quote by Friday.",true
+2026-11-27T10:02:00Z,Accounts <billing@supplier.example>,Invoice #4471 overdue,Supplier says invoice 4471 for $640 is 7 days overdue.,invoice/payment,high,Pay or confirm payment date,"Hello, thanks for the reminder. We will process invoice 4471 and confirm the payment date today.",true
+2026-11-27T11:30:00Z,Tech Weekly <news@techweekly.example>,This week in AI,Weekly newsletter with AI industry news.,newsletter,low,None,,true
+2026-11-27T12:45:00Z,Arun K <arun@example.com>,Order arrived damaged,Customer says order #2210 arrived with a broken item and wants a replacement.,customer support,high,Arrange replacement and apologise,"Hi Arun, I am sorry your order arrived damaged. We will send a replacement right away.",true
